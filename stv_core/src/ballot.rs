@@ -79,6 +79,46 @@ impl Vote {
     }
 }
 
+use std::fmt;
+
+impl fmt::Display for Ballot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.votes.is_empty() {
+            f.write_str("(no preferences)")?;
+        }
+
+        for (index, vote) in self.votes.iter().enumerate() {
+            if index > 0 {
+                f.write_str(" > ")?;
+            }
+            write!(f, "{}. {}", vote.preference(), vote.candidate())?;
+        }
+
+        Ok(())
+    }
+}
+
+/// Wrapper to allow display of a slice of ballots
+#[derive(Debug)]
+pub struct DisplayBallots<'a>(pub &'a [Ballot]);
+
+impl fmt::Display for DisplayBallots<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.0.is_empty() {
+            return f.write_str("(no ballots)");
+        }
+
+        for (index, ballot) in self.0.iter().enumerate() {
+            if index > 0 {
+                writeln!(f)?;
+            }
+            write!(f, "Ballot {}: {ballot}", index + 1)?;
+        }
+
+        Ok(())
+    }
+}
+
 /// helper macro to create ballots from comma seperated list of candidates
 #[macro_export]
 macro_rules! ballot {

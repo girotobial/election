@@ -4,4 +4,4 @@ mod ballot;
 pub mod counting;
 pub mod quota;
 
-pub use ballot::{Ballot, Vote};
+pub use ballot::{Ballot, DisplayBallots, Vote};
