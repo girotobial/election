@@ -3,6 +3,8 @@ use std::collections::BTreeSet;
 
 use stv_core::{Ballot, Vote};
 
+pub mod sheets;
+
 /// Parses a ballot from a line of text.
 ///
 /// # Examples

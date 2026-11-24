@@ -1,15 +1,75 @@
 //! The main binary of the sorting program
 
-#[cfg(feature = "parse")]
-use stv_parse::parse_ballots;
+use std::error::Error;
+use std::fmt;
 
-fn main() {
-    todo!();
+use stv_core::{
+    counting::{Count, approval_count, boda_count, dowdall_count, stv_count},
+    quota::exact_droop,
+};
+use stv_parse::sheets::{Election, load_ballots};
+
+#[derive(Debug)]
+struct ElectionResult {
+    election: Election,
+    approval: Count<u32>,
+    boda: Count<u32>,
+    dowdall: Count<f32>,
+    stv: Vec<Count<u32>>,
+}
+
+impl fmt::Display for ElectionResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "{}", self.election)?;
+        writeln!(f, "\nApproval voting")?;
+        write!(f, "{}", self.approval)?;
+
+        writeln!(f, "\nBorda count")?;
+        write!(f, "{}", self.boda)?;
+
+        writeln!(f, "\nDowdall count")?;
+        write!(f, "{:.3}", self.dowdall)?;
+
+        writeln!(f, "\nSTV")?;
+        if self.stv.is_empty() {
+            writeln!(f, "  (no rounds)")?;
+        }
+
+        for (index, count) in self.stv.iter().enumerate() {
+            writeln!(f, "")?;
+            writeln!(f, "  Round {}", index + 1)?;
+            write!(f, "{count}")?;
+        }
+
+        Ok(())
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let elections = load_ballots("./ballots.csv")?;
+
+    for (election, ballots) in elections {
+        let mut mutable_ballots = ballots.clone();
+        let approval = approval_count(&ballots);
+        let boda = boda_count(&ballots);
+        let dowdall = dowdall_count(&ballots);
+        let stv = stv_count(&mut mutable_ballots, 1, exact_droop)?;
+        let result = ElectionResult {
+            election,
+            approval,
+            boda,
+            dowdall,
+            stv,
+        };
+        println!("{result}");
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
 mod test {
-    use stv_core::count;
+    use stv_core::counting::stv_count;
     use stv_core::quota::exact_droop;
     use stv_parse::parse_ballots;
 
@@ -69,7 +129,7 @@ mod test {
     #[test]
     fn test_parsing_and_counting() {
         let mut ballots = parse_ballots(TEST_BALLOTS);
-        let counts = count(&mut ballots, 1, exact_droop);
+        let counts = stv_count(&mut ballots, 1, exact_droop);
         dbg!(counts.expect("Should have a count"));
     }
 }

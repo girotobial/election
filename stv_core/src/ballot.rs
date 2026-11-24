@@ -78,3 +78,20 @@ impl Vote {
         self.preference
     }
 }
+
+/// helper macro to create ballots from comma seperated list of candidates
+#[macro_export]
+macro_rules! ballot {
+        ($($candidate:expr),* $(,)?) => {{
+            let mut preference = 0u32;
+
+            $crate::Ballot::new(std::collections::BTreeSet::from([
+                $(
+                    {
+                        preference += 1;
+                        $crate::Vote::new($candidate, preference)
+                    }
+                ),*
+            ]))
+        }};
+    }

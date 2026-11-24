@@ -8,3 +8,4 @@ workspace = true
 
 [dependencies]
 stv_core = { path = "../stv_core" }
+csv = "1.4.0"

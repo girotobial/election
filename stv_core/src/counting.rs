@@ -1,59 +1,109 @@
-use std::collections::BTreeMap;
-
+//! Counting methods for elections
 use crate::{Ballot, quota::QuotaFn};
+use num_traits::{ConstOne, ConstZero, Num};
+use std::collections::BTreeMap;
+use std::fmt;
 
 /// Results of a vote count
 #[derive(Debug, Clone)]
-pub struct Count(BTreeMap<String, u32>);
+pub struct Count<T: Num + ConstZero + Copy + PartialOrd>(BTreeMap<String, T>);
 
-impl Count {
+impl<T: Num + ConstZero + Copy + PartialOrd> Count<T> {
+    /// Creates a new count
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use stv_core::counting::Count;
+    /// let count: Count<u32> = Count::new();
+    /// ```
     pub const fn new() -> Self {
         Self(BTreeMap::new())
     }
 
-    pub fn get_count_mut(&mut self, candidate: &str) -> &mut u32 {
+    /// Gets a mutable reference to a candidates vote count,
+    /// creates the candidate if they haven't been registered yet.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use stv_core::counting::Count;
+    /// let mut count: Count<u32> = Count::new();
+    /// let votes = count.get_count_mut("Alice");
+    /// assert_eq!(*votes, 0);
+    /// ```
+    pub fn get_count_mut(&mut self, candidate: &str) -> &mut T {
         if !self.0.contains_key(candidate) {
-            let _ = self.0.insert(candidate.to_owned(), 0);
+            let _ = self.0.insert(candidate.to_owned(), T::ZERO);
         }
         self.0
             .get_mut(candidate)
             .expect("Not possible for key to be missing")
     }
 
-    pub fn insert(&mut self, candidate: &str) {
-        let _ = self.0.insert(candidate.to_owned(), 0);
-    }
-
-    pub fn results(&self) -> Vec<(String, u32)> {
+    /// Gets the results of a count
+    pub fn results(&self) -> Vec<(String, T)> {
         self.0
             .iter()
             .map(|(key, value)| (key.clone(), *value))
             .collect()
     }
+    /// The number of counts
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Is the count empty
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
 
-    pub fn count_winners(&self, quota: u32) -> u32 {
-        self.0.iter().fold(0, |acc, count| {
+impl<T: Num + ConstZero + ConstOne + Copy + PartialOrd + PartialOrd<u32>> Count<T> {
+    /// Counts the winners of a count using the provided quota system
+    pub fn count_winners(&self, quota: u32) -> T {
+        self.0.iter().fold(T::ZERO, |acc, count| {
             if *count.1 >= quota {
-                return acc + 1;
+                return acc + T::ONE;
             }
             acc
         })
     }
 }
 
+impl<T: Num + ConstZero + Copy + PartialOrd> Default for Count<T> {
+    fn default() -> Self {
+        Count::new()
+    }
+}
+
+impl<T> fmt::Display for Count<T>
+where
+    T: Num + ConstZero + Copy + PartialOrd + fmt::Display,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Some(width) = self.0.keys().map(|name| name.chars().count()).max() else {
+            return writeln!(f, "  (no candidates)");
+        };
+
+        for (candidate, score) in &self.0 {
+            write!(f, "  {candidate:<width$}  ")?;
+
+            match f.precision() {
+                Some(precision) => writeln!(f, "{score:.precision$}")?,
+                None => writeln!(f, "{score}")?,
+            }
+        }
+
+        Ok(())
+    }
+}
+
 /// Count the votes in an election using STV
-///
-/// # Example
-///
-/// ```
-/// use stv_core::{count, Vote, Ballot};
-///  
-/// ```
-pub fn count(
+pub fn stv_count(
     ballots: &mut [Ballot],
     total_seats: u32,
     quota_fn: QuotaFn,
-) -> Result<Vec<Count>, String> {
+) -> Result<Vec<Count<u32>>, String> {
     let quota = quota_fn(ballots.len() as u32, total_seats);
 
     let mut counts = Vec::new();
@@ -80,9 +130,12 @@ pub fn count(
 
     while !winners_found {
         //Eliminate last place candidate
+        if count.len() == 1 {
+            break;
+        }
         let last_place = match count.0.pop_last() {
             Some(candidate) => candidate,
-            None => return Err("Out of candidates".to_owned()),
+            None => break,
         };
         for ballot in ballots
             .iter_mut()
@@ -105,4 +158,114 @@ pub fn count(
     }
 
     Ok(counts)
+}
+
+/// Counts the ballots using the Boda couting method
+pub fn boda_count(ballots: &[Ballot]) -> Count<u32> {
+    let mut count = Count::new();
+
+    for ballot in ballots {
+        let mut points = 5;
+        for vote in ballot.votes.iter() {
+            if points < 1 {
+                break;
+            }
+            let candidate = vote.candidate();
+            let candidate_votes = count.get_count_mut(candidate);
+            *candidate_votes += points;
+            points -= 1;
+        }
+    }
+    count
+}
+
+/// Counts the ballots using the Dowdell counting method
+pub fn dowdall_count(ballots: &[Ballot]) -> Count<f32> {
+    let mut count = Count::new();
+
+    for ballot in ballots {
+        for (index, vote) in ballot.votes.iter().enumerate() {
+            let points = 1f32 / (index as f32 + 1f32);
+            let candidate = vote.candidate();
+            let candidate_votes = count.get_count_mut(candidate);
+            *candidate_votes += points;
+        }
+    }
+    count
+}
+
+/// Counts the ballots using the approval voting method
+pub fn approval_count(ballots: &[Ballot]) -> Count<u32> {
+    let mut count = Count::new();
+    for ballot in ballots {
+        for vote in ballot.votes.iter() {
+            let candidate_votes = count.get_count_mut(vote.candidate());
+            *candidate_votes += 1;
+        }
+    }
+    count
+}
+
+#[cfg(test)]
+mod test {
+    use crate::{ballot, counting::stv_count, quota::exact_droop};
+
+    #[test]
+    fn test_tie_break() {
+        let mut test_ballots = [
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Alice", "Bob"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Bob", "Alice"),
+            ballot!("Charlie", "Bob", "Alice"),
+            ballot!("Charlie", "Bob", "Alice"),
+            ballot!("Charlie", "Bob", "Alice"),
+            ballot!("Dave", "Alice", "Bob"),
+            ballot!("Dave", "Alice", "Bob"),
+            ballot!("Dave", "Alice", "Bob"),
+            ballot!("Dave", "Alice", "Bob"),
+            ballot!("Dave", "Bob", "Alice"),
+            ballot!("Dave", "Bob", "Alice"),
+            ballot!("Dave", "Bob", "Alice"),
+            ballot!("Eve", "Alice", "Bob"),
+            ballot!("Eve", "Alice", "Bob"),
+            ballot!("Eve", "Bob", "Alice"),
+            ballot!("Eve", "Bob", "Alice"),
+            ballot!("Eve", "Bob", "Alice"),
+            ballot!("Frank", "Eve", "Bob", "Alice"),
+            ballot!("Frank", "Eve", "Bob", "Alice"),
+            ballot!("Frank", "Eve", "Bob", "Alice"),
+            ballot!("Frank", "Dave", "Alice", "Bob"),
+        ];
+        let counts = stv_count(&mut test_ballots, 1, exact_droop).unwrap();
+        let winner = counts.last().unwrap().results();
+        assert_eq!(winner[0].0, "Bob");
+    }
 }

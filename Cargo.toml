@@ -77,9 +77,10 @@ zero_sized_map_values = "warn"
 panic = "abort"
 
 [profile.release]
+opt-level = 3
 panic = "abort"
 codegen-units = 1
-lto = true
+lto = "fat"
 
 [package]
 name = "stv"
