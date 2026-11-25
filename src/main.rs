@@ -114,7 +114,6 @@ mod test {
     #[test]
     fn test_parsing_and_counting() {
         let mut ballots = parse_ballots(TEST_BALLOTS);
-        let counts = stv_count(&mut ballots, 1, exact_droop);
-        dbg!(counts.expect("Should have a count"));
+        let _ = stv_count(&mut ballots, 1, exact_droop).expect("Should have worked");
     }
 }
