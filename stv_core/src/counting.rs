@@ -98,6 +98,96 @@ where
     }
 }
 
+/// Count the ballot
+#[derive(Debug)]
+pub struct PreferenceCount {
+    counts: BTreeMap<String, Vec<u32>>,
+    max_rank: usize,
+}
+
+impl PreferenceCount {
+    /// Create a preference count from ballots
+    pub fn from_ballots(ballots: &[Ballot]) -> Self {
+        let votes = || ballots.iter().flat_map(|ballot| ballot.votes.iter());
+
+        let max_rank = votes()
+            .map(|vote| vote.preference() as usize)
+            .max()
+            .unwrap_or(0);
+
+        let mut counts = BTreeMap::new();
+
+        for vote in votes() {
+            let rank = vote.preference() as usize;
+            assert!(rank > 0, "ballot preferences start at 1");
+
+            let candidate_counts = counts
+                .entry(vote.candidate().to_owned())
+                .or_insert_with(|| vec![0; max_rank]);
+
+            candidate_counts[rank - 1] += 1;
+        }
+
+        Self { counts, max_rank }
+    }
+
+    /// The maximum rank of the prefence
+    pub fn max_rank(&self) -> usize {
+        self.max_rank
+    }
+
+    /// Get the counts for a specific candidate
+    pub fn counts_for(&self, candidate: &str) -> Option<&[u32]> {
+        self.counts.get(candidate).map(Vec::as_slice)
+    }
+}
+
+impl From<&[Ballot]> for PreferenceCount {
+    fn from(value: &[Ballot]) -> Self {
+        Self::from_ballots(value)
+    }
+}
+
+impl fmt::Display for PreferenceCount {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.counts.is_empty() {
+            return f.write_str("(no candidates)");
+        }
+
+        let heading = "Candidate";
+        let name_width = self
+            .counts
+            .keys()
+            .map(|name| name.chars().count())
+            .max()
+            .unwrap_or(0)
+            .max(heading.len());
+
+        let score_width = self
+            .counts
+            .values()
+            .flatten()
+            .map(|score| score.to_string().len())
+            .max()
+            .unwrap_or(1)
+            .max(self.max_rank.to_string().len());
+
+        write!(f, "{heading:<name_width$}")?;
+        for rank in 1..=self.max_rank {
+            write!(f, "  {rank:>score_width$}")?;
+        }
+
+        for (candidate, scores) in &self.counts {
+            write!(f, "\n{candidate:<name_width$}")?;
+            for score in scores {
+                write!(f, "  {score:>score_width$}")?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
 /// Count the votes in an election using STV
 pub fn stv_count(
     ballots: &mut [Ballot],

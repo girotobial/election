@@ -114,6 +114,7 @@ impl fmt::Display for DisplayBallots<'_> {
             }
             write!(f, "Ballot {}: {ballot}", index + 1)?;
         }
+        writeln!(f)?;
 
         Ok(())
     }
