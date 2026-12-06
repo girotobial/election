@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "election"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "election_core",
  "election_parse",
@@ -39,14 +39,14 @@ dependencies = [
 
 [[package]]
 name = "election_core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "num-traits",
 ]
 
 [[package]]
 name = "election_parse"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "csv",
  "election_core",

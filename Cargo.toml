@@ -5,6 +5,7 @@ members = ["election_core", "election_parse"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
+version = "0.1.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -85,7 +86,7 @@ strip = "debuginfo"
 
 [package]
 name = "election"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
