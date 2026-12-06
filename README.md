@@ -23,4 +23,4 @@ Default Features:
 PRs Welcome
 
 ## Licence
-[MIT @ Alexander Robinson](LICENCE.MD)
+[MIT @ Alexander Robinson](LICENCE.md)
