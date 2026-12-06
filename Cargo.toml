@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["stv_core", "stv_parse"]
+members = ["election_core", "election_parse"]
 
 [workspace.package]
 edition = "2024"
@@ -81,19 +81,22 @@ opt-level = 3
 panic = "abort"
 codegen-units = 1
 lto = "fat"
+strip = "debuginfo"
 
 [package]
-name = "stv"
+name = "election"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 
+
 [dependencies]
-stv_core = { path = "stv_core" }
-stv_parse = { path = "stv_parse" }
+election_core = { path = "election_core" }
+election_parse = { path = "election_parse", optional = true }
 
 [lints]
 workspace = true
 
 [features]
-parse = []
+default = ["parse"]
+parse = ["dep:election_parse"]

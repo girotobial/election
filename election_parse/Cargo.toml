@@ -1,5 +1,5 @@
 [package]
-name = "stv_parse"
+name = "election_parse"
 version = "0.1.0"
 edition.workspace = true
 
@@ -7,5 +7,5 @@ edition.workspace = true
 workspace = true
 
 [dependencies]
-stv_core = { path = "../stv_core" }
+election_core = { path = "../election_core" }
 csv = "1.4.0"

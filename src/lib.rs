@@ -1,45 +1,14 @@
-//! Crate for parsing ballots and votes from raw data
-use std::collections::BTreeSet;
+//! Library for counting votes in an election
+pub use election_core::{Ballot, DisplayBallots, Vote, counting, quota};
 
-use stv_core::{Ballot, Vote};
-
-pub mod sheets;
-
-/// Parses a ballot from a line of text.
-///
-/// # Examples
-///
-/// ```
-/// use stv_parse::parse_ballot;
-///
-/// let ballot_text = "Alice,Bob,Charlie,Dave,Egan";
-/// let mut ballot = parse_ballot(ballot_text);
-///
-/// for (preference, candidate) in ["Alice", "Bob", "Charlie", "Dave", "Egan"].iter().enumerate() {
-///     let vote = ballot.votes.pop_first().expect("As many votes as there are candidates");
-///     assert_eq!(vote.candidate(), *candidate);
-///     assert_eq!(vote.preference(), (preference + 1).try_into().unwrap());
-/// }
-/// ```
-#[must_use]
-pub fn parse_ballot(ballot_string: &str) -> Ballot {
-    let votes: BTreeSet<_> = ballot_string
-        .trim()
-        .split(',')
-        .enumerate()
-        .map(|(i, c)| Vote::new(c, u32::try_from(i + 1).unwrap_or_default()))
-        .collect();
-    Ballot::new(votes)
-}
-
-/// Parses a series of ballots from a text entry
-pub fn parse_ballots(ballot_text: &str) -> Vec<Ballot> {
-    ballot_text.trim().lines().map(parse_ballot).collect()
-}
+#[cfg(feature = "parse")]
+pub use election_parse as parse;
 
 #[cfg(test)]
 mod test {
-    use super::parse_ballots;
+    use election_core::counting::stv_count;
+    use election_core::quota::exact_droop;
+    use election_parse::parse_ballots;
 
     const TEST_BALLOTS: &str = "
         Alice,Bob,Charlie,Dave,Egan
@@ -93,14 +62,10 @@ mod test {
         Dave
         Egan,Alice,Bob
     ";
+
     #[test]
-    fn test_parse_ballots() {
-        let ballots = parse_ballots(TEST_BALLOTS);
-        {
-            let first_ballots = &ballots[0];
-            assert_eq!(first_ballots.votes.first().unwrap().candidate(), "Alice");
-            assert_eq!(first_ballots.votes.first().unwrap().preference(), 1);
-        }
-        assert_eq!(ballots[ballots.len() - 2].votes.len(), 1);
+    fn test_parsing_and_counting() {
+        let mut ballots = parse_ballots(TEST_BALLOTS);
+        let _ = stv_count(&mut ballots, 1, exact_droop).expect("Should have worked");
     }
 }

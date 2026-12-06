@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use stv_core::{Ballot, Vote}; // Use crate::{Ballot, Vote} inside stv_core.
+use election_core::{Ballot, Vote}; // Use crate::{Ballot, Vote} inside stv_core.
 
 /// All the elections for the awards
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
