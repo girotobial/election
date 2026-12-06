@@ -30,6 +30,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "election"
+version = "0.1.0"
+dependencies = [
+ "election_core",
+ "election_parse",
+]
+
+[[package]]
+name = "election_core"
+version = "0.1.0"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "election_parse"
+version = "0.1.0"
+dependencies = [
+ "csv",
+ "election_core",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -92,29 +115,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "stv"
-version = "0.1.0"
-dependencies = [
- "stv_core",
- "stv_parse",
-]
-
-[[package]]
-name = "stv_core"
-version = "0.1.0"
-dependencies = [
- "num-traits",
-]
-
-[[package]]
-name = "stv_parse"
-version = "0.1.0"
-dependencies = [
- "csv",
- "stv_core",
 ]
 
 [[package]]
