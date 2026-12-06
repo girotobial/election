@@ -44,7 +44,7 @@ impl Vote {
     /// # Examples
     ///
     /// ```
-    /// use stv_core::Vote;
+    /// use election_core::Vote;
     /// Vote::new("Alice", 1);
     /// ```
     pub fn new(candidate: impl Into<String>, preference: u32) -> Self {
@@ -58,7 +58,7 @@ impl Vote {
     /// # Examples
     ///
     /// ```
-    /// use stv_core::Vote;
+    /// use election_core::Vote;
     /// let vote = Vote::new("Alice", 1);
     /// assert_eq!(vote.candidate(), "Alice");
     /// ```
@@ -70,7 +70,7 @@ impl Vote {
     /// # Examples
     ///
     /// ```
-    /// use stv_core::Vote;
+    /// use election_core::Vote;
     /// let vote = Vote::new("Alice", 1);
     /// assert_eq!(vote.preference(), 1);
     /// ```

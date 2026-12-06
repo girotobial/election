@@ -10,7 +10,7 @@ pub type QuotaFn = fn(total_votes: u32, total_seats: u32) -> u32;
 /// # Examples
 ///
 /// ```
-/// use stv_core::quota::exact_droop;
+/// use election_core::quota::exact_droop;
 /// let total_votes = 20;
 /// let total_seats = 1;
 /// let quota = exact_droop(total_votes, total_seats);
@@ -28,7 +28,7 @@ pub const fn exact_droop(total_votes: u32, total_seats: u32) -> u32 {
 /// # Examples
 ///
 /// ```
-/// use stv_core::quota::hare;
+/// use election_core::quota::hare;
 /// let total_votes = 20;
 /// let total_seats = 1;
 /// let quota = hare(total_votes, total_seats);

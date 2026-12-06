@@ -10,7 +10,7 @@ pub mod sheets;
 /// # Examples
 ///
 /// ```
-/// use stv_parse::parse_ballot;
+/// use election_parse::parse_ballot;
 ///
 /// let ballot_text = "Alice,Bob,Charlie,Dave,Egan";
 /// let mut ballot = parse_ballot(ballot_text);

@@ -14,7 +14,7 @@ impl<T: Num + ConstZero + Copy + PartialOrd> Count<T> {
     /// # Example
     ///
     /// ```
-    /// use stv_core::counting::Count;
+    /// use election_core::counting::Count;
     /// let count: Count<u32> = Count::new();
     /// ```
     pub const fn new() -> Self {
@@ -27,7 +27,7 @@ impl<T: Num + ConstZero + Copy + PartialOrd> Count<T> {
     /// # Example
     ///
     /// ```
-    /// use stv_core::counting::Count;
+    /// use election_core::counting::Count;
     /// let mut count: Count<u32> = Count::new();
     /// let votes = count.get_count_mut("Alice");
     /// assert_eq!(*votes, 0);
