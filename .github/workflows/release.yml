@@ -23,18 +23,19 @@ jobs:
         include:
           - runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            extension: tar.gz
+            suffix: ''
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
-            extension: zip
+            suffix: .exe
           - runner: macos-15-intel
             target: x86_64-apple-darwin
-            extension: tar.gz
+            suffix: ''
           - runner: macos-15
             target: aarch64-apple-darwin
-            extension: tar.gz
+            suffix: ''
     env:
       TARGET: ${{ matrix.target }}
+      BINARY_SUFFIX: ${{ matrix.suffix }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,29 +46,19 @@ jobs:
         shell: bash
         run: cargo build --locked --release --bin "$BINARY_NAME" --target "$TARGET" --target-dir target
 
-      - name: Package Linux or macOS binary
-        if: runner.os != 'Windows'
+      - name: Stage release binary
         shell: bash
         run: |
           mkdir -p release-assets
-          tar -czf "release-assets/$BINARY_NAME-$TARGET.tar.gz" \
-            -C "target/$TARGET/release" "$BINARY_NAME"
-
-      - name: Package Windows binary
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Compress-Archive -LiteralPath "target/${env:TARGET}/release/${env:BINARY_NAME}.exe" `
-            -DestinationPath "release-assets/${env:BINARY_NAME}-${env:TARGET}.zip" -Force
+          cp "target/$TARGET/release/$BINARY_NAME$BINARY_SUFFIX" \
+            "release-assets/$BINARY_NAME-$TARGET$BINARY_SUFFIX"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-${{ matrix.target }}
-          path: release-assets/${{ env.BINARY_NAME }}-${{ matrix.target }}.${{ matrix.extension }}
+          path: release-assets/${{ env.BINARY_NAME }}-${{ matrix.target }}${{ matrix.suffix }}
           if-no-files-found: error
-          compression-level: 0
+          archive: false
 
   release:
     name: Publish release assets
@@ -83,7 +74,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release-assets
-          pattern: release-*
+          pattern: ${{ env.BINARY_NAME }}-*
           merge-multiple: true
 
       - name: Create release or upload missing assets
@@ -94,21 +85,21 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           shopt -s nullglob
-          archives=(release-assets/*.tar.gz release-assets/*.zip)
-          if (( ${#archives[@]} != 4 )); then
-            echo "Expected four release archives, found ${#archives[@]}." >&2
+          binaries=(release-assets/"$BINARY_NAME"-*)
+          if (( ${#binaries[@]} != 4 )); then
+            echo "Expected four release binaries, found ${#binaries[@]}." >&2
             exit 1
           fi
 
           if ! existing=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name'); then
-            gh release create "$TAG" --verify-tag --generate-notes "${archives[@]}"
+            gh release create "$TAG" --verify-tag --generate-notes "${binaries[@]}"
             exit 0
           fi
 
           missing=()
-          for archive in "${archives[@]}"; do
-            if ! grep -Fxq -- "${archive##*/}" <<< "$existing"; then
-              missing+=("$archive")
+          for binary in "${binaries[@]}"; do
+            if ! grep -Fxq -- "${binary##*/}" <<< "$existing"; then
+              missing+=("$binary")
             fi
           done
           if (( ${#missing[@]} > 0 )); then
